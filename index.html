@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roman Translator</title>
+<meta name="theme-color" content="#f7f1e6">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f7f1e6;--card:#fffdf8;--ink:#33291f;--mute:#7a6a58;--line:#ddcfb8;--acc:#b4532f;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px}
+h1{font-size:26px;margin:0 0 16px;font-family:Georgia,serif;color:var(--acc);border-bottom:2px solid var(--line);padding-bottom:8px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+textarea,select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+textarea{min-height:120px;resize:vertical}
+button{font:inherit;font-weight:600;border-radius:10px;padding:12px 16px;border:1px solid var(--acc);cursor:pointer}
+#go{width:100%;margin-top:14px;background:var(--acc);color:#fff}
+#go:disabled{opacity:.6}
+#copy{background:transparent;color:var(--ink);margin-top:8px}
+#rom:not(:empty){margin-top:8px}
+#out,#rom:not(:empty){background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:90px;white-space:pre-wrap;font-size:20px}
+#msg{color:var(--mute);min-height:24px;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400}
+@media (max-width:600px){main{padding:14px 12px 32px}#go,#copy{width:100%;min-height:52px;font-size:18px}textarea,select{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Roman Translator</h1>
+<label for="text">1. Roman mein likhein</label>
+<textarea id="text" placeholder="Jaise: tum kahan ho? mujhe tum se milna hai" maxlength="1000"></textarea>
+<label for="lang">2. Language chunein</label>
+<select id="lang">
+<option value="ps">Pashto</option><option value="en">English</option><option value="ur">Urdu</option><option value="pa-Arab">Punjabi (Shahmukhi)</option><option value="sd">Sindhi</option><option value="ar">Arabic</option><option value="fa">Persian</option><option value="hi">Hindi</option><option value="zh-CN">Chinese (Simplified)</option><option value="tr">Turkish</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option>
+</select>
+<button id="go" type="button">3. Translate</button>
+<div id="msg" role="status"></div>
+<label for="out">Translation</label>
+<div id="out" dir="auto"></div>
+<div id="rom" dir="ltr"></div>
+<button id="copy" type="button">Copy</button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const map={"ا":"a","آ":"aa","ب":"b","پ":"p","ت":"t","ټ":"t","ٹ":"t","ث":"s","ج":"j","چ":"ch","ح":"h","خ":"kh","څ":"ts","ځ":"dz","د":"d","ډ":"d","ڈ":"d","ذ":"z","ر":"r","ړ":"r","ڑ":"r","ز":"z","ژ":"zh","ږ":"g","س":"s","ش":"sh","ښ":"kh","ص":"s","ض":"z","ط":"t","ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"q","ک":"k","ك":"k","ګ":"g","گ":"g","ل":"l","م":"m","ن":"n","ڼ":"n","ں":"n","و":"w","ه":"h","ہ":"h","ھ":"h","ۀ":"a","ی":"y","ي":"y","ې":"e","ۍ":"ai","ئ":"ai","ے":"e","أ":"a","ء":"","؟":"?","،":",","۔":"."};
+const letters=t=>t.replace(/ه(?=\s|$|[؟،۔.!?])/g,"a").replace(/[\u0600-\u06FF]/g,c=>map[c]??"");
+const words={};"زه:za,بهر:bahar,يم:yam,ته:ta,يې:ye,يو:yu,موږ:mung,تاسو:taso,هغه:hagha,دا:da,دی:day,ده:da,دي:di,يي:ye,څه:tsa,څنګه:tsanga,چيرته:cherta,چېرته:cherta,ولې:wale,کله:kala,څوک:sok,نه:na,هو:ho,ښه:kha,سره:sara,کې:ke,په:pa,د:da,ته:ta,ځم:zam,ځې:ze,ځي:zi,راځه:raza,کور:kor,اوس:os,نن:nan,سبا:saba,مينه:meena,کوم:kawam,کوې:kawe,کوي:kawi,غواړم:ghwaram,او:aw,خو:kho,ډېر:der,ډير:der,ستا:sta,زما:zama,مننه:manana,لرم:laram,يئ:yai".split(",").forEach(w=>{const[k,v]=w.split(":");words[k.replace(/ی/g,"ي")]=v});
+const roman=t=>t.split(/(\s+|[؟،۔.!?])/).map(w=>words[w.replace(/ی/g,"ي")]??letters(w)).join("");
+$("go").onclick=async()=>{
+  const text=$("text").value.trim();
+  if(!text){$("msg").textContent="Pehle kuch likhein.";return}
+  $("go").disabled=true;$("msg").textContent="Translate ho raha hai...";$("out").textContent="";$("rom").textContent="";
+  try{
+    const url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&dt=rm&tl="+$("lang").value+"&q="+encodeURIComponent(text);
+    const res=await fetch(url);
+    if(!res.ok)throw 0;
+    const data=await res.json();
+    const out=data[0].map(p=>p[0]||"").join("");
+    $("out").textContent=out;
+    const lang=$("lang").value;
+    const r=data[0].map(p=>p[0]?"":p[2]||"").join("");
+    if(lang==="ps")$("rom").textContent=roman(out);
+    else $("rom").textContent=r;
+    $("msg").textContent="Ho gaya.";
+  }catch{$("msg").textContent="Nahi chala. WiFi check karein aur dobara dabayein."}
+  finally{$("go").disabled=false}
+};
+$("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText([$("out").textContent,$("rom").textContent].filter(Boolean).join("\n"));$("msg").textContent="Copy ho gaya."}
+  catch{$("msg").textContent="Copy nahi hua, text ko daba kar copy karein."}
+};
+</script>
+</body>
+</html>
